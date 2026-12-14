@@ -13,9 +13,9 @@ Hooks.on("argonInit", (CoreHUD) => {
 		}
 
 		async _onLeftClick(event) {
-			if(this.effect.type === 'item') {
+			if (this.effect.type === 'item') {
 				this.effect.sheet.render(true);
-			} else if(this.effect.parent?.parentCollection === 'items') {
+			} else if (this.effect.parent?.parentCollection === 'items') {
 				this.effect.parent.sheet.render(true);
 			}
 		}
@@ -64,14 +64,14 @@ Hooks.on("argonInit", (CoreHUD) => {
 
 		async getEffects() {
 			const effects = [];
-			for(const activeCharm of this.actor.items.filter(item => item.system.active)) {
-				if(!activeCharm.disabled) {
-					effects.push({type: 'item', img: activeCharm.img, name: activeCharm.name, tooltip: await foundry.applications.ux.TextEditor.implementation.enrichHTML(activeCharm.system.description), sheet: activeCharm.sheet});
+			for (const activeCharm of this.actor.items.filter(item => item.system.active)) {
+				if (!activeCharm.disabled) {
+					effects.push({ type: 'item', img: activeCharm.img, name: activeCharm.name, tooltip: await foundry.applications.ux.TextEditor.implementation.enrichHTML(activeCharm.system.description), sheet: activeCharm.sheet });
 				}
 			}
-			for(const effect of this.actor.allApplicableEffects()) {
-				if(!effect.disabled) {
-					effects.push({type: 'effect', img: effect.img, name: effect.name, tooltip: await foundry.applications.ux.TextEditor.implementation.enrichHTML(effect.description), parent: effect.parent});
+			for (const effect of this.actor.allApplicableEffects()) {
+				if (!effect.disabled) {
+					effects.push({ type: 'effect', img: effect.img, name: effect.name, tooltip: await foundry.applications.ux.TextEditor.implementation.enrichHTML(effect.description), parent: effect.parent });
 				}
 			}
 			return effects;
@@ -167,6 +167,10 @@ Hooks.on("argonInit", (CoreHUD) => {
 
 
 			Blocks['right'].unshift([
+				...(this.actor.system.settings.charmmotepool === 'personal' ? [{
+					text: '',
+					icon: 'fas fa-bolt',
+				}] : []),
 				{
 					text: game.i18n.localize("Ex3.Personal"),
 				},
@@ -187,6 +191,10 @@ Hooks.on("argonInit", (CoreHUD) => {
 
 			if ((this.actor.type === 'character' && this.actor.system.details.exalt !== 'mortal') || this.actor.system.creaturetype === 'exalt') {
 				Blocks['right'].unshift([
+					...(this.actor.system.settings.charmmotepool === 'peripheral' ? [{
+						text: '',
+						icon: 'fas fa-bolt',
+					}] : []),
 					{
 						text: game.i18n.localize("Ex3.Peripheral"),
 					},
@@ -239,6 +247,12 @@ Hooks.on("argonInit", (CoreHUD) => {
 								displayer.innerText = stat.text;
 							}
 							displayer.style.color = stat.color;
+							if (stat.icon) {
+								const icon = document.createElement("i");
+								icon.className = stat.icon;
+								icon.style.marginRight = "0.25em";
+								displayer.appendChild(icon);
+							}
 							sidesb.appendChild(displayer);
 						}
 					}
@@ -681,26 +695,32 @@ Hooks.on("argonInit", (CoreHUD) => {
 
 		async _onLeftClick(event) {
 			if (this.item?.type === 'weapon') {
-				const template = "modules/enhancedcombathud-exaltedthird/templates/attack.hbs";
-				const html = await renderTemplate(template);
-
-				new Dialog({
-					title: game.i18n.localize("Ex3.Attack"),
-					content: html,
-					buttons: {
-						closeImportItem: { label: "Close" }
-					},
-					render: (html) => {
-						html.find('.attack').click(ev => {
-							let attackType = $(ev.target).attr("data-roll-type");
-							this.actor.actionRoll({ rollType: 'accuracy', attackType: attackType, weapon: this.item.system });
-							html.find('.closeImportItem').trigger('click');
-						});
-
-					},
-				}, {
-					resizable: true, classes: ["dialog", `${game.settings.get("exaltedthird", "sheetStyle")}-background`]
-				}).render(true);
+				const attackType = await foundry.applications.api.DialogV2.wait({
+					window: { title: game.i18n.localize("Ex3.Attack"), resizable: true },
+					content: ``,
+					classes: [this.actor.getSheetBackground(), 'button-select-dialog'],
+					modal: true,
+					buttons: [
+						{
+							action: 'withering',
+							label: `${game.i18n.localize("Ex3.Withering")}`,
+							callback: (event, button, dialog) => `withering`
+						},
+						{
+							action: 'decisive',
+							label: `${game.i18n.localize("Ex3.Decisive")}`,
+							callback: (event, button, dialog) => `decisive`
+						},
+						{
+							action: 'gambit',
+							label: `${game.i18n.localize("Ex3.Gambit")}`,
+							callback: (event, button, dialog) => `gambit`
+						},
+					]
+				});
+				if (attackType) {
+					this.actor.actionRoll({ rollType: 'accuracy', attackType: attackType, weapon: this.item.system });
+				}
 			}
 			if (this.item?.type === 'spell') {
 				if (this.item.system.cost) {
@@ -713,7 +733,7 @@ Hooks.on("argonInit", (CoreHUD) => {
 					);
 				}
 				else {
-					this.actor.spendItem(this.item);
+					this.item.activate();
 				}
 			}
 			if (this.item?.type === 'charm') {
@@ -730,7 +750,7 @@ Hooks.on("argonInit", (CoreHUD) => {
 					}
 				}
 				else {
-					this.actor.spendItem(this.item);
+					this.item.activate();
 				}
 			}
 		}
@@ -857,7 +877,7 @@ Hooks.on("argonInit", (CoreHUD) => {
 											if (this.actor.token || this.actor.getActiveTokens()[0]) {
 												const tokenId = this.actor.token?.id || this.actor.getActiveTokens()[0]?.id;
 												const token = canvas.tokens.placeables.filter(x => x.id === tokenId)[0];
-												await token.toggleEffect(CONFIG.statusEffects.find(e => e.id === 'fulldefense'));
+												await token.actor.toggleStatusEffect('fulldefense');
 											}
 										}
 									}
@@ -874,7 +894,7 @@ Hooks.on("argonInit", (CoreHUD) => {
 							if (this.actor.token || this.actor.getActiveTokens()[0]) {
 								const tokenId = this.actor.token?.id || this.actor.getActiveTokens()[0]?.id;
 								const token = canvas.tokens.placeables.filter(x => x.id === tokenId)[0];
-								await token.toggleEffect(CONFIG.statusEffects.find(e => e.id === 'aiming'));
+								await token.actor.toggleStatusEffect('aiming');
 							}
 						}
 						break;
@@ -897,7 +917,7 @@ Hooks.on("argonInit", (CoreHUD) => {
 					case "defendOther":
 						break;
 					case "miscellaneous":
-						this.actor.addActorDefensePenalty();
+						this.actor.alterDefensePenalty();
 						break;
 					case "rush":
 						this.actor.actionRoll(
@@ -933,37 +953,57 @@ Hooks.on("argonInit", (CoreHUD) => {
 						);
 						break;
 					case "riseFromProne":
-						new Dialog({
-							title: `${game.i18n.localize("Ex3.Opposed")}?`,
-							content: `
-						  	<div>Is there an enemy in close range of you that wishes to oppose your action?</div>`,
-							buttons: {
-								no: {
-									label: 'No',
-									callback: async (html) => {
-										const effectExists = this.actor.effects.find(e => e.statuses.has('prone'));
-										if (effectExists) {
-											await effectExists.delete();
-										}
-									}
-								},
-								yes: {
-									label: 'Yes',
-									callback: async (html) => {
-										this.actor.actionRoll(
-											{
-												rollType: 'disengage',
-												pool: 'movement',
-												difficulty: 2,
-											}
-										);
-									}
-								},
-							},
-							default: "no"
-						}, {
-							resizable: true, classes: ["dialog", `${game.settings.get("exaltedthird", "sheetStyle")}-background`]
-						}).render(true);
+						// new Dialog({
+						// 	title: `${game.i18n.localize("Ex3.Opposed")}?`,
+						// 	content: `
+						//   	<div>Is there an enemy in close range of you that wishes to oppose your action?</div>`,
+						// 	buttons: {
+						// 		no: {
+						// 			label: 'No',
+						// 			callback: async (html) => {
+						// 				const effectExists = this.actor.effects.find(e => e.statuses.has('prone'));
+						// 				if (effectExists) {
+						// 					await effectExists.delete();
+						// 				}
+						// 			}
+						// 		},
+						// 		yes: {
+						// 			label: 'Yes',
+						// 			callback: async (html) => {
+						// 				this.actor.actionRoll(
+						// 					{
+						// 						rollType: 'disengage',
+						// 						pool: 'movement',
+						// 						difficulty: 2,
+						// 					}
+						// 				);
+						// 			}
+						// 		},
+						// 	},
+						// 	default: "no"
+						// }, {
+						// 	resizable: true, classes: ["dialog", `${game.settings.get("exaltedthird", "sheetStyle")}-background`]
+						// }).render(true);
+						const enemyCloseRange = await foundry.applications.api.DialogV2.confirm({
+							window: { title: game.i18n.localize('Ex3.Opposed') },
+							content: `<div>Is there an enemy in close range of you that wishes to oppose your action?</div>`,
+							classes: ["dialog", this.actor ? this.actor.getSheetBackground() : `${game.settings.get("exaltedthird", "sheetStyle")}-background`],
+							modal: true
+						});
+						if (enemyCloseRange) {
+							this.actor.actionRoll(
+								{
+									rollType: 'disengage',
+									pool: 'movement',
+									difficulty: 2,
+								}
+							);
+						} else {
+							const effectExists = this.actor.effects.find(e => e.statuses.has('prone'));
+							if (effectExists) {
+								await effectExists.delete();
+							}
+						}
 						break;
 					case "influence":
 						this.actor.actionRoll(
@@ -987,7 +1027,7 @@ Hooks.on("argonInit", (CoreHUD) => {
 						// 	if (this.actor.token || this.actor.getActiveTokens()[0]) {
 						// 		const tokenId = this.actor.token?.id || this.actor.getActiveTokens()[0]?.id;
 						// 		const token = canvas.tokens.placeables.filter(x => x.id === tokenId)[0];
-						// 		await token.toggleEffect(CONFIG.statusEffects.find(e => e.id === 'Hidden'));
+						// 		await token.actor.toggleStatusEffect(CONFIG.statusEffects.find(e => e.id === 'Hidden'));
 						// 	}
 						// }
 						this.actor.actionRoll(

@@ -5,7 +5,7 @@
   "version": "#{VERSION}#",
   "library": "false",
   "compatibility": {
-    "minimum": 11,
+    "minimum": 14,
     "verified": 14,
     "maximum": 14
   },
@@ -31,7 +31,7 @@
         "compatibility": [
           {
             "minimum": "3.5.0",
-            "verified": "4.0.2"
+            "verified": "5.1.0"
           }
         ]
       }
